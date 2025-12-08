@@ -6,3 +6,5 @@ cityscale
 wandb/
 lightning_logs/
 sam_ckpts/
+
+save

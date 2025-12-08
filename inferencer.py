@@ -3,6 +3,7 @@ import os
 import imageio
 import torch
 import cv2
+import json
 
 from utils import load_config, create_output_dir_and_save_config
 from dataset import cityscale_data_partition, read_rgb_img, get_patch_info_one_img
@@ -234,13 +235,26 @@ def infer_one_img(net, img, config):
     return pred_nodes, pred_edges, fused_keypoint_mask, fused_road_mask
 
     
-
+def custom_data_partition():
+    # dataset partition
+    with open('./google_z18/data_split.json','r') as jf:
+        data_list = json.load(jf)
+        # data_list = data_list['test'] + data_list['validation'] + data_list['train']
+    # train_list = [tile_index for _, tile_index in data_list['train']]
+    # val_list = [tile_index for _, tile_index in data_list['validation']]
+    # test_list = [tile_index for _, tile_index in data_list['test']]
+    #train_list = data_list['train']
+    #val_list = data_list['validation']
+    test_list = data_list['test']
+    #return train_list, val_list, test_list
+    return [], [], test_list
 
 if __name__ == "__main__":
     config = load_config(args.config)
     
     # Builds eval model    
     device = torch.device("cuda") if args.device == "cuda" else torch.device("cpu")
+    print("using device:" , torch.cuda.get_device_name(0))
     # Good when model architecture/input shape are fixed.
     torch.backends.cudnn.benchmark = True
     torch.backends.cudnn.enabled = True
@@ -261,6 +275,13 @@ if __name__ == "__main__":
         _, _, test_img_indices = spacenet_data_partition()
         rgb_pattern = './spacenet/RGB_1.0_meter/{}__rgb.png'
         gt_graph_pattern = './spacenet/RGB_1.0_meter/{}__gt_graph.p'
+    elif config.DATASET == 'google':
+        # _, _, test_img_indices = spacenet_data_partition()
+        _, _, test_img_indices = custom_data_partition()
+
+        # 132036 to 132048
+        rgb_pattern = './google_z18/206705/{}.jpg'
+        gt_graph_pattern = None # './spacenet/RGB_1.0_meter/{}__gt_graph.p'
     
     output_dir_prefix = './save/infer_'
     if args.output_dir:
@@ -280,9 +301,11 @@ if __name__ == "__main__":
         end_seconds = time.time()
         total_inference_seconds += (end_seconds - start_seconds)
 
-        gt_graph_path = gt_graph_pattern.format(img_id)
-        gt_graph = pickle.load(open(gt_graph_path, "rb"))
-        gt_nodes, gt_edges = graph_utils.convert_from_sat2graph_format(gt_graph)
+        # no graph.. skip this
+        #gt_graph_path = gt_graph_pattern.format(img_id)
+        #gt_graph = pickle.load(open(gt_graph_path, "rb"))
+        #gt_nodes, gt_edges = graph_utils.convert_from_sat2graph_format(gt_graph)
+        gt_nodes = []
         if len(gt_nodes) == 0:
             gt_nodes = np.zeros([0, 2], dtype=np.float32)
 
